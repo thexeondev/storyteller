@@ -7,7 +7,7 @@ const common = @import("common.zig");
 const fatal = common.fatal;
 
 const exe_name = "ZenlessZoneZeroBeta.exe";
-const dll_name: [:0]const u8 = "harp.dll";
+const dll_name: [:0]const u8 = "glider.dll";
 
 pub fn main(init: process.Init.Minimal) void {
     const w = std.os.windows;
@@ -37,7 +37,7 @@ pub fn main(init: process.Init.Minimal) void {
     ) == .FALSE)
         fatal(
             \\Failed to create game process.
-            \\Make sure you've placed cecilia-bootstrap.exe in the game directory, near 
+            \\Make sure you've placed hugie.exe in the game directory, near 
         ++ exe_name, .{});
     defer _ = w.ntdll.NtClose(process_info.hProcess);
 

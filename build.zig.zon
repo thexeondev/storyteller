@@ -1,7 +1,7 @@
 .{
-    .name = .harp,
+    .name = .glider,
     .version = "0.0.1",
     .minimum_zig_version = "0.17.1",
     .paths = .{""},
-    .fingerprint = 0xdbcfcbafa7fb1337,
+    .fingerprint = 0x5780508a940a1337,
 }

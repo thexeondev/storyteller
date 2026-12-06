@@ -1,11 +1,11 @@
-# Harp
+# Glider
 
-This is a client patch for the game **Zenless Zone Zero**. It's designed to work with the [Cecilia Server Emulator](https://git.xeondev.com/cecilia/cecilia).
+This is a client patch for the game **Zenless Zone Zero**. It's designed to work with the [Zigie Server Emulator](https://git.xeondev.com/RiduTimes/zigie).
 
 ## Installation
-You can download a pre-built, ready-to-use binaries from the [releases page](https://git.xeondev.com/cecilia/harp/releases).
+You can download a pre-built, ready-to-use binaries from the [releases page](https://git.xeondev.com/RiduTimes/glider/releases).
 
-You have to place both `cecilia-bootstrap.exe` and `harp.dll` files in the game directory, near `ZenlessZoneZero.exe` or `ZenlessZoneZeroBeta.exe`, depending on the build. Compatible client version at the time of writing is `CNBetaWin3.5.1`.
+You have to place both `hugie.exe` and `glider.dll` files in the game directory, near `ZenlessZoneZero.exe` or `ZenlessZoneZeroBeta.exe`, depending on the build. Compatible client version at the time of writing is `CNBetaWin3.5.1`.
 
 ## Building from Source
 Ensure you have Zig compiler of version `0.17.1`. You can download it from the official website: [Linux](https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz)/[Windows](https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip), or by using a [version manager](https://git.xeondev.com/nyan/zvm/releases).
