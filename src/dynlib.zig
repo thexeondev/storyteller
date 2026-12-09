@@ -20,8 +20,6 @@ pub const std_options: std.Options = .{
 
 const log = std.log.scoped(.storyteller);
 
-var game_assembly: GameAssembly = undefined; // populated by `hookLoadMhyBase`
-
 pub export fn DllMain(
     _: std.os.windows.HINSTANCE,
     reason: std.os.windows.DWORD,
@@ -41,9 +39,13 @@ pub export fn DllMain(
 }
 
 fn hookIsLoadMhyBase(syscall: *nt.Syscall) !void {
-    game_assembly = try .load(syscall);
+    try GameAssembly.load(syscall);
     try nt.unhookNtdll(syscall);
-    _ = try Interception.replace(syscall, game_assembly.add(.IsLoadMHYBase), isLoadMhyBaseReplacement);
+    _ = try Interception.replace(
+        syscall,
+        GameAssembly.offsets.general.offset(.IsLoadMHYBase),
+        isLoadMhyBaseReplacement,
+    );
 }
 
 fn isLoadMhyBaseReplacement() callconv(.c) bool {
@@ -70,46 +72,55 @@ fn initPatches(syscall: *nt.Syscall) !void {
 fn initNetworkPatches(syscall: *nt.Syscall) !void {
     set_login_setting_by_json = try .replace(
         syscall,
-        game_assembly.add(.@"Foundation.Assets::SetLoginSettingByJson"),
+        GameAssembly.offsets.general.offset(.@"Foundation.Assets::SetLoginSettingByJson"),
         setLoginSettingByJsonReplacement,
     );
     _ = try Interception.replace(
         syscall,
-        game_assembly.add(.@"MiHoYo.SDK.SDKDelegate.LoadFileDelegate::Invoke"),
+        GameAssembly.offsets.general.offset(.@"MiHoYo.SDK.SDKDelegate.LoadFileDelegate::Invoke"),
         loadFileDelegateInvokeReplacement,
     );
     _ = try Interception.replace(
         syscall,
-        game_assembly.add(.@"MiHoYo.SDK.DeviceFPManager::GetDeviceFP"),
+        GameAssembly.offsets.general.offset(.@"MiHoYo.SDK.DeviceFPManager::GetDeviceFP"),
         getDeviceFpReplacement,
     );
-    for (game_assembly.addMany(.sdk_rsa_keys)) |rsa_key|
-        @as(**const String, @ptrFromInt(rsa_key)).* = .allocZ(sdk_public_key);
+
+    for (GameAssembly.offsets.general.sdk_rsa_keys) |sdk_rsa_key_offset| {
+        const address = GameAssembly.instance.base + sdk_rsa_key_offset;
+        @as(**const String, @ptrFromInt(address)).* = .allocZ(sdk_public_key);
+    }
     var d: [44]u16 = @splat(0);
     for ([_]u16{ 27818, 40348, 47410, 27936, 51394, 33172, 51987, 8709, 44748, 23705, 45753, 21092, 57054, 52661, 369, 62630, 11725, 7496, 36921, 28271, 34880, 52645, 31515, 18214, 3108, 2077, 13490, 25459, 58590, 47504, 15163, 8951, 44748, 23705, 45753, 29284, 57054, 52661, 43266, 17556, 17415, 52254, 32830 }, 0..d.len - 1) |v, i| {
         const b: i16 = @bitCast(@as(u16, @truncate(@subWithOverflow(((i + ((i >> 31) >> 29)) & 0xF8), i).@"0")));
         d[i] = @byteSwap(v >> @as(u4, @intCast(@mod(-11 - b, 16))) | v << @as(u4, @intCast(@mod(b + 11, 16))));
     }
-    @as(**const String, @ptrFromInt(game_assembly.add(.crypto_str))).* = .allocZ(@ptrCast(&d));
+
+    @as(**const String, @ptrFromInt(GameAssembly.offsets.general.offset(.crypto_str))).* =
+        .allocZ(@ptrCast(&d));
 }
 
 fn initGameplayPatches(syscall: *nt.Syscall) !void {
-    for (game_assembly.addMany(.dither_alpha_strings)) |dither_alpha_string|
-        @as(**String, @ptrFromInt(dither_alpha_string)).* = .allocZ("InvalidProperty");
+    for (GameAssembly.offsets.general.dither_alpha_strings) |string_offset| {
+        const address = GameAssembly.instance.base + string_offset;
+        @as(**String, @ptrFromInt(address)).* = .allocZ("InvalidProperty");
+    }
 
-    GameAssembly.CharacterModelComponent.get_unknown_movement_vector = try .replace(
-        syscall,
-        game_assembly.add(.@"CharacterModelComponent::GetUnknownMovementVector"),
-        characterModelComponentPerformCustomMovement,
-        0x13,
-    );
+    if (GameAssembly.offsets.custom_avatar) |*ca| {
+        GameAssembly.CharacterModelComponent.get_unknown_movement_vector = try .replace(
+            syscall,
+            ca.offset(.@"CharacterModelComponent::GetUnknownMovementVector"),
+            characterModelComponentPerformCustomMovement,
+            0x13,
+        );
 
-    GameAssembly.AmLegIk.set_foot_control_param = try .replace(
-        syscall,
-        game_assembly.add(.@"AMLegIK::SetFootControlParam"),
-        amLegIkSetFootControlParamCustom,
-        0x14,
-    );
+        GameAssembly.AmLegIk.set_foot_control_param = try .replace(
+            syscall,
+            ca.offset(.@"AMLegIK::SetFootControlParam"),
+            amLegIkSetFootControlParamCustom,
+            0x14,
+        );
+    }
 }
 
 const jinni_prefab_path_hash: u64 = 15782152840903439929;
@@ -120,7 +131,10 @@ fn characterModelComponentPerformCustomMovement(
     vector: *GameAssembly.Vector3,
     comp: *GameAssembly.CharacterModelComponent,
 ) callconv(.c) void {
-    if (@returnAddress() == game_assembly.add(.GetUnknownMovementVector_return_address)) {
+    const expected_return_address =
+        GameAssembly.offsets.custom_avatar.?.offset(.GetUnknownMovementVector_return_address);
+
+    if (@returnAddress() == expected_return_address) {
         if (comp.getModelPrefabFullPath().getHash() != jinni_prefab_path_hash)
             return comp.getUnknownMovementVector(vector);
 
@@ -169,9 +183,9 @@ const server_public_key: [:0]const u8 = @embedFile("server_public_key.xml");
 
 fn ensureRsaKey() void {
     const rsaCreate: *const fn () callconv(.c) *anyopaque =
-        @ptrFromInt(game_assembly.add(.@"System.Security.Cryptography.RSA::Create"));
+        @ptrFromInt(GameAssembly.offsets.general.offset(.@"System.Security.Cryptography.RSA::Create"));
     const rsaFromXmlString: *const fn (*anyopaque, *const String) callconv(.c) void =
-        @ptrFromInt(game_assembly.add(.@"System.Security.Cryptography.RSA::FromXmlString"));
+        @ptrFromInt(GameAssembly.offsets.general.offset(.@"System.Security.Cryptography.RSA::FromXmlString"));
     const rsa = rsaCreate();
     rsaFromXmlString(rsa, .allocZ(server_public_key.ptr));
     GameAssembly.RsaUtil.setPublicRsaKey(rsa);
@@ -188,7 +202,7 @@ fn setLoginSettingByJsonReplacement(_: *String) callconv(.c) void {
     GameAssembly.Assets.setLoginSettingByJson(login_setting);
     nt.writeExecutable(
         &syscall,
-        game_assembly.add(.@"Foundation.Assets::SetLoginSettingByJson"),
+        GameAssembly.offsets.general.offset(.@"Foundation.Assets::SetLoginSettingByJson"),
         &.{0xC3},
     ) catch fatal(
         "failed to nuke SetLoginSettingByJson (NTSTATUS: 0x{X})",
