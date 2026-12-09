@@ -12,7 +12,10 @@ pub const General = struct {
     @"Foundation.Assets::SetLoginSettingByJson": usize,
     @"MiHoYo.SDK.SDKDelegate.LoadFileDelegate::Invoke": usize,
     sdk_rsa_keys: []const usize,
-    crypto_str: usize,
+    crypto_str: union(enum) {
+        prod: usize,
+        beta: usize,
+    },
     @"MiHoYo.SDK.DeviceFPManager::GetDeviceFP": usize,
     static_table: usize,
     @"System.Security.Cryptography.RSA::Create": usize,
@@ -53,4 +56,9 @@ pub const CustomAvatar = struct {
     pub fn offset(ca: *const CustomAvatar, comptime tag: Tag) usize {
         return GameAssembly.instance.base + @field(ca, @tagName(tag));
     }
+};
+
+pub const Entry = struct {
+    version: []const u8,
+    offsets: Offsets,
 };

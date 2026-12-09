@@ -13,7 +13,19 @@ pub const Offsets = @import("GameAssembly/Offsets.zig");
 pub const LoadError = error{LoadDllFailed};
 
 pub var instance: GameAssembly = undefined; // populated by `load`
-pub const offsets: *const Offsets = &@import("offsets.zon");
+pub var offsets: *const Offsets = undefined; // populated by `load`
+pub const offsets_per_version: []const Offsets.Entry = @import("offsets");
+
+const unsupported_version_message = unsupported_version_message: {
+    var message: [:0]const u8 = "Unsupported version (timestamp: 0x{X})\nSupported versions: ";
+
+    message = message ++ offsets_per_version[0].version;
+    for (offsets_per_version[1..]) |*o| {
+        message = message ++ ", " ++ o.version;
+    }
+
+    break :unsupported_version_message message;
+};
 
 pub fn load(syscall: *nt.Syscall) LoadError!void {
     const w = std.os.windows;
@@ -30,11 +42,14 @@ pub fn load(syscall: *nt.Syscall) LoadError!void {
 
     const pe_header_offset: *u32 = @ptrFromInt(instance.base + 0x3C);
     const timestamp: *u32 = @ptrFromInt(instance.base + pe_header_offset.* + 8);
-    if (timestamp.* != offsets.timestamp) {
-        common.fatal(
-            "Unexpected PE timestamp (0x{X}), your client version is unsupported",
-            .{timestamp.*},
-        );
+
+    for (offsets_per_version) |*entry| {
+        if (entry.offsets.timestamp != timestamp.*) continue;
+
+        offsets = &entry.offsets;
+        break;
+    } else {
+        common.fatal(unsupported_version_message, .{timestamp.*});
     }
 }
 

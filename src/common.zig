@@ -10,7 +10,7 @@ pub fn fatal(comptime fmt: [:0]const u8, args: anytype) noreturn {
         w.UINT,
     ) callconv(.winapi) w.INT;
 
-    var errmsg_buf: [1024]u8 = undefined;
+    var errmsg_buf: [16384]u8 = undefined;
 
     if (std.mem.printSentinel(&errmsg_buf, fmt, args, 0)) |errmsg| {
         var user32: w.HANDLE = undefined;

@@ -7,7 +7,7 @@
         .@"Foundation.Assets::SetLoginSettingByJson" = 0x1F1B2750,
         .@"MiHoYo.SDK.SDKDelegate.LoadFileDelegate::Invoke" = 0x1E9C7110,
         .sdk_rsa_keys = .{ 0x5919D60, 0x5919D68, 0x5919D78 },
-        .crypto_str = 0x59470C8,
+        .crypto_str = .{ .prod = 0x59470C8 },
         .@"MiHoYo.SDK.DeviceFPManager::GetDeviceFP" = 0x20496850,
         .@"System.Security.Cryptography.RSA::Create" = 0x1F6B5530,
         .@"System.Security.Cryptography.RSA::FromXmlString" = 0x1F6B5820,

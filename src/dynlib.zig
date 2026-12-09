@@ -90,14 +90,25 @@ fn initNetworkPatches(syscall: *nt.Syscall) !void {
         const address = GameAssembly.instance.base + sdk_rsa_key_offset;
         @as(**const String, @ptrFromInt(address)).* = .allocZ(sdk_public_key);
     }
-    var d: [44]u16 = @splat(0);
-    for ([_]u16{ 27818, 40348, 47410, 27936, 51394, 33172, 51987, 8709, 44748, 23705, 45753, 21092, 57054, 52661, 369, 62630, 11725, 7496, 36921, 28271, 34880, 52645, 31515, 18214, 3108, 2077, 13490, 25459, 58590, 47504, 15163, 8951, 44748, 23705, 45753, 29284, 57054, 52661, 43266, 17556, 17415, 52254, 32830 }, 0..d.len - 1) |v, i| {
-        const b: i16 = @bitCast(@as(u16, @truncate(@subWithOverflow(((i + ((i >> 31) >> 29)) & 0xF8), i).@"0")));
-        d[i] = @byteSwap(v >> @as(u4, @intCast(@mod(-11 - b, 16))) | v << @as(u4, @intCast(@mod(b + 11, 16))));
-    }
 
-    @as(**const String, @ptrFromInt(GameAssembly.offsets.general.offset(.crypto_str))).* =
-        .allocZ(@ptrCast(&d));
+    switch (GameAssembly.offsets.general.crypto_str) {
+        .prod => |off| {
+            var d: [44]u16 = @splat(0);
+            for ([_]u16{ 27818, 40348, 47410, 27936, 51394, 33172, 51987, 8709, 44748, 23705, 45753, 21092, 57054, 52661, 369, 62630, 11725, 7496, 36921, 28271, 34880, 52645, 31515, 18214, 3108, 2077, 13490, 25459, 58590, 47504, 15163, 8951, 44748, 23705, 45753, 29284, 57054, 52661, 43266, 17556, 17415, 52254, 32830 }, 0..d.len - 1) |v, i| {
+                const b: i16 = @bitCast(@as(u16, @truncate(@subWithOverflow(((i + ((i >> 31) >> 29)) & 0xF8), i).@"0")));
+                d[i] = @byteSwap(v >> @as(u4, @intCast(@mod(-11 - b, 16))) | v << @as(u4, @intCast(@mod(b + 11, 16))));
+            }
+            @as(**const String, @ptrFromInt(GameAssembly.instance.base + off)).* = .allocZ(@ptrCast(&d));
+        },
+        .beta => |off| {
+            var d: [39]u16 = @splat(0);
+            for ([_]u16{ 27818, 40348, 47410, 27936, 51394, 33172, 51987, 8709, 44748, 23705, 45753, 21092, 57054, 52661, 369, 62630, 11725, 7496, 36921, 28271, 34880, 52645, 31515, 18214, 3108, 2077, 13490, 25459, 58590, 47504, 15163, 8951, 44748, 23705, 45753, 29284, 57054, 52661 }, 0..d.len - 1) |v, i| {
+                const b: i16 = @bitCast(@as(u16, @truncate(@subWithOverflow(((i + ((i >> 31) >> 29)) & 0xF8), i).@"0")));
+                d[i] = @byteSwap(v >> @as(u4, @intCast(@mod(-11 - b, 16))) | v << @as(u4, @intCast(@mod(b + 11, 16))));
+            }
+            @as(**const String, @ptrFromInt(GameAssembly.instance.base + off)).* = .allocZ(@ptrCast(&d));
+        },
+    }
 }
 
 fn initGameplayPatches(syscall: *nt.Syscall) !void {

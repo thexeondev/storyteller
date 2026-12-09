@@ -19,9 +19,34 @@ comptime {
     ));
 }
 
-pub fn build(b: *std.Build) void {
+pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{ .default_target = .{ .os_tag = .windows } });
     const optimize = b.standardOptimizeOption(.{});
+
+    const collect_offsets_exe = b.addExecutable(.{
+        .name = "storyteller-collect-offsets",
+        .root_module = b.createModule(.{
+            .optimize = .debug,
+            .target = b.graph.host,
+            .root_source_file = b.path("build/collect-offsets.zig"),
+        }),
+    });
+    const collect_offsets = b.addRunArtifact(collect_offsets_exe);
+    collect_offsets.expectExitCode(0);
+
+    b.dependOnDirectoryContents(b.path("offsets"));
+
+    var offsets_dir = try b.root.openDir(b.graph.io, "offsets", .{ .iterate = true });
+    defer offsets_dir.close(b.graph.io);
+    var offsets_dir_entries = offsets_dir.iterateAssumeFirstIteration();
+    while (try offsets_dir_entries.next(b.graph.io)) |entry| {
+        if (std.mem.startsWith(u8, entry.name, ".") or entry.kind != .file)
+            continue;
+
+        const path = b.fmt("offsets/{s}", .{entry.name});
+        collect_offsets.addFileArg2(b.path(path), .{});
+    }
+    const offsets_zon = collect_offsets.captureStdOut(.{ .basename = "offsets.zon" });
 
     const launcher = b.addExecutable(.{
         .name = "teller",
@@ -46,15 +71,14 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }),
     });
+    dynlib.root_module.addAnonymousImport("offsets", .{ .root_source_file = offsets_zon });
     b.installArtifact(dynlib);
 
-    const assets_dir = b.root.openDir(b.graph.io, "assets", .{ .iterate = true }) catch |err| {
-        std.debug.panic("unable to open assets directory: {t}", .{err});
-    };
+    const assets_dir = try b.root.openDir(b.graph.io, "assets", .{ .iterate = true });
     defer assets_dir.close(b.graph.io);
 
-    var it = assets_dir.iterateAssumeFirstIteration();
-    while (it.next(b.graph.io) catch @panic("failed to read dir")) |entry| {
+    var assets_dir_entries = assets_dir.iterateAssumeFirstIteration();
+    while (try assets_dir_entries.next(b.graph.io)) |entry| {
         if (std.mem.startsWith(u8, entry.name, ".") or entry.kind != .file)
             continue;
 

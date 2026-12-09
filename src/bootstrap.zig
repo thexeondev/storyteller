@@ -6,7 +6,20 @@ const Allocator = std.mem.Allocator;
 const common = @import("common.zig");
 const fatal = common.fatal;
 
-const exe_name = "ZenlessZoneZero.exe";
+const exe_names: []const [:0]const u8 = &.{
+    "ZenlessZoneZero.exe",
+    "ZenlessZoneZeroBeta.exe",
+};
+
+const exe_names_utf16: []const [:0]const u16 = exe_names_utf16: {
+    var result: [exe_names.len][:0]const u16 = undefined;
+    for (&result, exe_names) |*utf16, exe_name|
+        utf16.* = std.unicode.utf8ToUtf16LeStringLiteral(exe_name);
+
+    const final = result;
+    break :exe_names_utf16 &final;
+};
+
 const dll_name: [:0]const u8 = "story.dll";
 
 pub fn main(init: process.Init.Minimal) void {
@@ -16,6 +29,15 @@ pub fn main(init: process.Init.Minimal) void {
     defer _ = safe_allocator.deinit();
     const gpa = safe_allocator.allocator();
 
+    const exe_name_utf16 = exe_name_utf16: for (exe_names, 0..) |exe_name, i| {
+        if (fileExists(exe_name))
+            break :exe_name_utf16 exe_names_utf16[i];
+    } else fatal(
+        \\Failed to create game process.
+        \\Make sure you've placed teller.exe in the game directory,
+        \\near ZenlessZoneZero.exe or ZenlessZoneZeroBeta.exe
+    , .{});
+
     const command_line = collectArgs(gpa, init.args) catch |err|
         fatal("failed to collect command line arguments: {t}", .{err});
     defer gpa.free(command_line);
@@ -24,7 +46,7 @@ pub fn main(init: process.Init.Minimal) void {
     var process_info: w.PROCESS.INFORMATION = undefined;
 
     if (w.kernel32.CreateProcessW(
-        std.unicode.utf8ToUtf16LeStringLiteral(exe_name), // lpApplicationName
+        exe_name_utf16.ptr, // lpApplicationName
         command_line.ptr, // lpCommandLine
         null, // lpProcessAttributes
         null, // lpThreadAttributes
@@ -34,11 +56,10 @@ pub fn main(init: process.Init.Minimal) void {
         null, // lpCurrentDirectory
         &startup_info, // lpStartupInfo
         &process_info, // lpProcessInformation
-    ) == .FALSE)
-        fatal(
-            \\Failed to create game process.
-            \\Make sure you've placed teller.exe in the game directory, near 
-        ++ exe_name, .{});
+    ) == .FALSE) common.fatal(
+        \\Failed to create game process
+        \\Last error: (0x{X})
+    , .{w.GetLastError()});
     defer _ = w.ntdll.NtClose(process_info.hProcess);
 
     var dll_path_ptr: ?*anyopaque = null;
@@ -142,4 +163,15 @@ fn collectArgs(gpa: Allocator, process_args: process.Args) ![:0]u16 {
     }
 
     return list.toOwnedSliceSentinel(gpa, 0);
+}
+
+extern "kernel32" fn GetFileAttributesA([*:0]const u8) callconv(.winapi) u32;
+
+const INVALID_FILE_ATTRIBUTES: u32 = 4294967295;
+const FILE_ATTRIBUTE_DIRECTORY: u32 = 16;
+
+fn fileExists(filename: [:0]const u8) bool {
+    const attrs = GetFileAttributesA(filename);
+    return attrs != INVALID_FILE_ATTRIBUTES and
+        (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }

@@ -1,0 +1,17 @@
+.{
+    .timestamp = 0x6B11CA99,
+    .general = .{
+        .IsLoadMHYBase = 0xDA4250,
+        .@"System.Runtime.InteropServices.Marshal::PtrToStringAnsi" = 0x1F0C8A00,
+        .@"Foundation.Assets::SetLoginSettingByJson" = 0x8519550,
+        .@"MiHoYo.SDK.SDKDelegate.LoadFileDelegate::Invoke" = 0x1ED54590,
+        .sdk_rsa_keys = .{ 0x5827FF8, 0x5828000, 0x5828010 },
+        .crypto_str = .{ .beta = 0x5856878 },
+        .@"MiHoYo.SDK.DeviceFPManager::GetDeviceFP" = 0x1E932270,
+        .@"System.Security.Cryptography.RSA::Create" = 0x1F01D550,
+        .@"System.Security.Cryptography.RSA::FromXmlString" = 0x1F01D840,
+        .static_table = 0x542FAF8,
+        .@"Foundation.RSAUtil::PublicRsaKey" = 0x36CD8,
+        .dither_alpha_strings = .{ 0x58351A8, 0x58351B0 },
+    },
+}
