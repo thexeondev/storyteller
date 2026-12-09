@@ -5,6 +5,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 
 const nt = @import("nt.zig");
+const common = @import("common.zig");
 const Interception = @import("Interception.zig");
 
 pub const Offsets = @import("GameAssembly/Offsets.zig");
@@ -25,6 +26,15 @@ pub fn load(syscall: *nt.Syscall) LoadError!void {
     )) {
         .SUCCESS => {},
         else => |status| return syscall.fail(error.LoadDllFailed, status),
+    }
+
+    const pe_header_offset: *u32 = @ptrFromInt(instance.base + 0x3C);
+    const timestamp: *u32 = @ptrFromInt(instance.base + pe_header_offset.* + 8);
+    if (timestamp.* != offsets.timestamp) {
+        common.fatal(
+            "Unexpected PE timestamp (0x{X}), your client version is unsupported",
+            .{timestamp.*},
+        );
     }
 }
 

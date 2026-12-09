@@ -1,4 +1,6 @@
 .{
+    .timestamp = 0x6AF9C756,
+
     .general = .{
         .IsLoadMHYBase = 0xD6C250,
         .@"System.Runtime.InteropServices.Marshal::PtrToStringAnsi" = 0x1E9EF5C0,

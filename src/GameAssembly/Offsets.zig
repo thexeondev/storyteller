@@ -1,3 +1,4 @@
+timestamp: u32,
 general: General,
 custom_avatar: ?CustomAvatar = null,
 
